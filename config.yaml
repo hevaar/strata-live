@@ -1,0 +1,119 @@
+app:
+  name: STRATA Live
+  timezone_display: Asia/Baghdad
+  poll_interval_seconds: 900
+  acled_interval_seconds: 14400
+  firms_interval_seconds: 3600
+  telegram_poll_interval_seconds: 5
+  max_articles_per_source: 100
+
+theatres:
+  - id: middle_east
+    name: Middle East
+    gdelt_query: '(Iran OR Israel OR Iraq OR Syria OR Lebanon OR Yemen OR Jordan OR Egypt OR Saudi Arabia OR Qatar OR Bahrain OR Kuwait OR Oman OR UAE OR Turkey OR Türkiye OR "Persian Gulf" OR "Red Sea")'
+    x_query: '(Iran OR Israel OR Iraq OR Syria OR Lebanon OR Yemen OR "Persian Gulf" OR "Red Sea" OR Turkey) lang:en -is:retweet'
+  - id: us_china
+    name: United States–China
+    gdelt_query: '(("United States" OR Washington OR US) AND (China OR Beijing OR Taiwan OR "South China Sea" OR semiconductor OR tariffs OR technology))'
+    x_query: '((China OR Beijing OR Taiwan OR "South China Sea") (US OR "United States" OR Washington)) lang:en -is:retweet'
+  - id: russia_europe
+    name: Russia–Europe
+    gdelt_query: '((Russia OR Ukraine OR NATO OR Belarus OR Poland OR Baltic OR Moldova OR "Eastern Europe") AND (military OR war OR sanctions OR security OR diplomacy OR energy))'
+    x_query: '(Russia OR Ukraine OR NATO OR "Eastern Europe" OR Baltic) lang:en -is:retweet'
+  - id: global
+    name: Global geopolitics
+    gdelt_query: '("UN Security Council" OR "foreign policy" OR "military deployment" OR sanctions OR ceasefire OR missile OR coup OR "security agreement" OR "defence agreement")'
+    x_query: '(geopolitics OR sanctions OR "Security Council" OR ceasefire OR "military deployment") lang:en -is:retweet'
+  - id: iran_israel_turkey
+    name: Iran–Israel–Turkey
+    gdelt_query: '((Iran OR Israel OR Turkey OR Türkiye OR Tehran OR Jerusalem OR Ankara OR IRGC OR Mossad) AND (military OR strike OR missile OR drone OR nuclear OR diplomacy OR border OR proxy))'
+    x_query: '(Iran OR Israel OR Turkey OR IRGC OR Mossad OR Tehran OR Ankara) lang:en -is:retweet'
+  - id: iraq_kurdistan
+    name: Iraq–Kurdistan
+    gdelt_query: '((Iraq OR Kurdistan OR Erbil OR Baghdad OR KRG OR PUK OR KDP OR "Kurdistan Region") AND (budget OR oil OR security OR militia OR parliament OR Iran OR Turkey OR government OR election OR attack OR border))'
+    x_query: '(Iraq OR Kurdistan OR Erbil OR Baghdad OR KRG OR PUK OR KDP) lang:en -is:retweet'
+
+# Add publisher RSS/Atom endpoints here. These are examples; verify each publisher's current feed URL.
+feeds:
+  - name: BBC World
+    url: https://feeds.bbci.co.uk/news/world/rss.xml
+    theatres: [global]
+    source_quality: B
+  - name: BBC Middle East
+    url: https://feeds.bbci.co.uk/news/world/middle_east/rss.xml
+    theatres: [middle_east, iran_israel_turkey, iraq_kurdistan]
+    source_quality: B
+  - name: BBC China
+    url: https://feeds.bbci.co.uk/news/world/asia/china/rss.xml
+    theatres: [us_china, global]
+    source_quality: B
+  - name: BBC Europe
+    url: https://feeds.bbci.co.uk/news/world/europe/rss.xml
+    theatres: [russia_europe, global]
+    source_quality: B
+  - name: BBC US and Canada
+    url: https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml
+    theatres: [us_china, global]
+    source_quality: B
+  - name: The Guardian World
+    url: https://www.theguardian.com/world/rss
+    theatres: [global, russia_europe, middle_east]
+    source_quality: B
+  - name: Al Jazeera English
+    url: https://www.aljazeera.com/xml/rss/all.xml
+    theatres: [global, middle_east, iran_israel_turkey, iraq_kurdistan]
+    source_quality: B
+
+# Domain severity weights. These apply only to analyst-entered domain assessments.
+domains:
+  - id: force_posture
+    name: Force posture and readiness
+    weight: 16
+  - id: logistics
+    name: Logistics and mobilisation
+    weight: 12
+  - id: kinetic_proxy
+    name: Direct kinetic and proxy activity
+    weight: 15
+  - id: civil_protection
+    name: Civil protection and diplomatic drawdown
+    weight: 10
+  - id: diplomacy
+    name: Diplomacy and crisis channels
+    weight: 12
+  - id: maritime_energy
+    name: Maritime, energy and trade disruption
+    weight: 9
+  - id: cyber_sabotage
+    name: Cyber, sabotage and infrastructure
+    weight: 8
+  - id: strategic_messaging
+    name: Strategic messaging and legal preparation
+    weight: 7
+  - id: domestic_security
+    name: Domestic elite and internal security
+    weight: 6
+  - id: economic_coercion
+    name: Economic coercion and sanctions
+    weight: 5
+
+# These terms trigger a PRIORITY REVIEW alert, never an automatic declaration of escalation.
+priority_terms:
+  - airspace closed
+  - airspace closure
+  - embassy evacuation
+  - evacuation order
+  - missile strike
+  - ballistic missile
+  - drone strike
+  - direct strike
+  - air raid
+  - state of emergency
+  - mobilization order
+  - mobilisation order
+  - strait closed
+  - closure of the strait of hormuz
+  - hormuz closure
+  - port closure
+  - tanker seized
+  - nuclear facility attacked
