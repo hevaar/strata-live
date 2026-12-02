@@ -141,3 +141,13 @@ def test_source_mix_includes_primary_and_state_aligned_provenance_without_mainst
     assert not any(name.startswith(("BBC", "Al Jazeera", "The Guardian")) for name in names)
     assert any(p["name"].startswith("Israel Defense Forces") for p in cfg.get("web_pages", []))
     assert any(p["name"].startswith("Kurdistan Regional Government") for p in cfg.get("web_pages", []))
+
+
+
+def test_source_credibility_is_left_unassessed_for_analyst_review():
+    cfg = load_config()
+    for item in cfg.get("feeds", []) + cfg.get("web_pages", []):
+        assert item.get("source_quality") == "U"
+        assert item.get("source_class")
+        assert item.get("origin_country")
+        assert item.get("perspective_note")
