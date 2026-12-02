@@ -195,13 +195,19 @@ def theatre_score(session, theatre_id: str):
 
 
 def article_to_dict(a):
+    profile = (a.raw or {}).get("source_profile") or {}
+    # Older imported records lack source-profile metadata and may carry an old
+    # default B/C value. Do not present that legacy default as an analyst rating.
+    quality = a.source_quality if profile and a.source_quality != "U" else "Unassessed"
     return {
         "ID": a.id,
         "Collected (Baghdad)": local_time(a.collected_at),
         "Source time (Baghdad)": local_time(a.published_at),
         "Source": a.source_name,
         "Type": a.source_type,
-        "Source context": ((a.raw or {}).get("source_profile") or {}).get("source_class", "Unprofiled"),
+        "Source context": profile.get("source_class", "Unprofiled"),
+        "Origin / institution": profile.get("origin_country", "—"),
+        "Analyst quality": quality,
         "Headline / observation": a.title,
         "Theatres": ", ".join(THEATRE_NAMES.get(x, x) for x in (a.theatre_tags or [])),
         "Review": a.review_status,
@@ -400,7 +406,11 @@ def render_workspace():
                     st.markdown(f"[Open original source]({selected.url})")
                 with st.form("review_form"):
                     status = st.selectbox("Evidence status", ["Unreviewed", "Single-source", "Corroborated", "Verified", "Debunked"], index=0)
-                    quality = st.selectbox("Source quality", ["A", "B", "C", "D"], index=["A", "B", "C", "D"].index(selected.source_quality or "C"))
+                    quality_options = ["Unassessed", "A", "B", "C", "D"]
+                    selected_profile_for_quality = (selected.raw or {}).get("source_profile") or {}
+                    stored_quality = selected.source_quality if selected_profile_for_quality else "U"
+                    quality_default = stored_quality if stored_quality in {"A", "B", "C", "D"} else "Unassessed"
+                    quality = st.selectbox("Analyst source-quality rating", quality_options, index=quality_options.index(quality_default))
                     confidence = st.selectbox("Assessment confidence", ["Unassessed", "High", "Medium", "Low", "Unverified"])
                     assigned_theatres = st.multiselect("Assign theatre(s)", options=[t["id"] for t in THEATRES],
                         default=selected.theatre_tags or [], format_func=lambda x: THEATRE_NAMES.get(x, x))
@@ -415,7 +425,7 @@ def render_workspace():
                     save = st.form_submit_button("Save review", type="primary")
                 if save:
                     selected.review_status = status
-                    selected.source_quality = quality
+                    selected.source_quality = 'U' if quality == 'Unassessed' else quality
                     selected.confidence = confidence
                     selected.theatre_tags = assigned_theatres
                     selected.severity = int(severity)
