@@ -101,9 +101,9 @@ These are polling intervals, not guarantees that a source publishes new material
 
 ## 6. Source mix and provenance
 
-The default mix deliberately does not prioritise BBC, CNN, Al Jazeera or the Guardian. It prioritises institutional primary sources and retains state-aligned and state-funded outlets from different geopolitical positions (including US, Russian, Iranian, Chinese, Iraqi, Israeli and Kurdistan Region sources). This includes outlets that analysts may regard as partisan or propagandistic.
+The default mix deliberately does not prioritise mainstream international broadcasters or newspapers such as BBC, CNN, Al Jazeera or the Guardian. It prioritises institutional primary sources and retains state-aligned and state-funded outlets from different geopolitical positions (including US, Russian, Iranian, Chinese, Ukrainian, Turkish, Syrian, Iraqi, Israeli and Kurdistan Region sources). This includes outlets that analysts may regard as partisan or propagandistic.
 
-STRATA records a provenance class, country/institution, collection tier and a perspective note where configured. These are context fields, not reliability scores or truth labels. No outlet is automatically treated as truthful or false because of its ownership or political alignment. A government release proves that an institution made a statement; it does not by itself prove every factual claim within that statement.
+STRATA records a provenance class, country/institution, collection tier and a perspective note where configured. These are context fields, not reliability scores or truth labels. Every newly collected source begins with its analyst credibility rating set to **Unassessed**. No outlet is automatically treated as truthful or false because of its ownership or political alignment. A government release proves that an institution made a statement; it does not by itself prove every factual claim within that statement.
 
 The **Source registry** page lists the configured sources. The **Live intelligence** page allows filtering by source profile. Additional sources can be added to `config.yaml` under `feeds` (RSS/Atom) or `web_pages` (headline links from HTML pages with narrow path prefixes).
 
