@@ -5,6 +5,7 @@ app:
   acled_interval_seconds: 14400
   firms_interval_seconds: 3600
   telegram_poll_interval_seconds: 5
+  gdelt_timespan: 4h
   max_articles_per_source: 100
 
 theatres:
@@ -25,7 +26,7 @@ theatres:
     gdelt_query: '("UN Security Council" OR "foreign policy" OR "military deployment" OR sanctions OR ceasefire OR missile OR coup OR "security agreement" OR "defence agreement")'
     x_query: '(geopolitics OR sanctions OR "Security Council" OR ceasefire OR "military deployment") lang:en -is:retweet'
   - id: iran_israel_turkey
-    name: Iran–Israel–Turkey
+    name: Iran–Israel–Türkiye
     gdelt_query: '((Iran OR Israel OR Turkey OR Türkiye OR Tehran OR Jerusalem OR Ankara OR IRGC OR Mossad) AND (military OR strike OR missile OR drone OR nuclear OR diplomacy OR border OR proxy))'
     x_query: '(Iran OR Israel OR Turkey OR IRGC OR Mossad OR Tehran OR Ankara) lang:en -is:retweet'
   - id: iraq_kurdistan
@@ -33,36 +34,143 @@ theatres:
     gdelt_query: '((Iraq OR Kurdistan OR Erbil OR Baghdad OR KRG OR PUK OR KDP OR "Kurdistan Region") AND (budget OR oil OR security OR militia OR parliament OR Iran OR Turkey OR government OR election OR attack OR border))'
     x_query: '(Iraq OR Kurdistan OR Erbil OR Baghdad OR KRG OR PUK OR KDP) lang:en -is:retweet'
 
-# Add publisher RSS/Atom endpoints here. These are examples; verify each publisher's current feed URL.
+# The default ingestion mix prioritises primary state/military releases and
+# deliberately includes state-affiliated outlets from different geopolitical
+# positions. Ownership/perspective labels are context, not truth ratings.
 feeds:
-  - name: BBC World
-    url: https://feeds.bbci.co.uk/news/world/rss.xml
-    theatres: [global]
+  - name: US Department of Defense — News Releases
+    url: https://www.war.gov/news/rss_releases2.xml
+    theatres: [global, middle_east, us_china, russia_europe]
     source_quality: B
-  - name: BBC Middle East
-    url: https://feeds.bbci.co.uk/news/world/middle_east/rss.xml
-    theatres: [middle_east, iran_israel_turkey, iraq_kurdistan]
-    source_quality: B
-  - name: BBC China
-    url: https://feeds.bbci.co.uk/news/world/asia/china/rss.xml
-    theatres: [us_china, global]
-    source_quality: B
-  - name: BBC Europe
-    url: https://feeds.bbci.co.uk/news/world/europe/rss.xml
-    theatres: [russia_europe, global]
-    source_quality: B
-  - name: BBC US and Canada
-    url: https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml
-    theatres: [us_china, global]
-    source_quality: B
-  - name: The Guardian World
-    url: https://www.theguardian.com/world/rss
+    source_class: official_military
+    origin_country: United States
+    perspective_note: Official US defence-department releases; statements represent the issuing institution's position.
+    collection_priority: primary
+
+  - name: Kremlin — Presidential News
+    url: https://kremlin.ru/events/president/news/feed
     theatres: [global, russia_europe, middle_east]
     source_quality: B
-  - name: Al Jazeera English
-    url: https://www.aljazeera.com/xml/rss/all.xml
+    source_class: official_executive
+    origin_country: Russia
+    perspective_note: Official statements and activity of the Russian presidency; represents the Russian executive's position.
+    collection_priority: primary
+
+  - name: TASS — English
+    url: https://tass.com/rss/v2.xml
+    theatres: [global, russia_europe, middle_east, us_china]
+    source_quality: C
+    source_class: state_news_agency
+    origin_country: Russia
+    perspective_note: Russian state news agency; retain its reporting and framing for comparison with other sources.
+    collection_priority: state_media
+
+  - name: RT — English
+    url: https://www.rt.com/rss/
+    theatres: [global, russia_europe, middle_east, us_china]
+    source_quality: C
+    source_class: state_funded_broadcaster
+    origin_country: Russia
+    perspective_note: Russian state-funded international broadcaster; included as a source of claims and official-aligned framing, not as verification.
+    collection_priority: state_media
+
+  - name: Sputnik International
+    url: https://sputniknews.com/export/rss2/archive/index.xml
+    theatres: [global, russia_europe, middle_east, us_china]
+    source_quality: C
+    source_class: state_funded_broadcaster
+    origin_country: Russia
+    perspective_note: Russian state-funded international outlet; included for comparative narrative monitoring, not as verification.
+    collection_priority: state_media
+
+  - name: IRNA — English
+    url: https://en.irna.ir/rss
     theatres: [global, middle_east, iran_israel_turkey, iraq_kurdistan]
+    source_quality: C
+    source_class: state_news_agency
+    origin_country: Iran
+    perspective_note: Iranian state news agency; retain Iranian official and state-aligned narratives for comparison.
+    collection_priority: state_media
+
+  - name: Press TV
+    url: https://www.presstv.ir/rss.xml
+    theatres: [global, middle_east, iran_israel_turkey, iraq_kurdistan]
+    source_quality: C
+    source_class: state_affiliated_broadcaster
+    origin_country: Iran
+    perspective_note: English-language broadcaster affiliated with Islamic Republic of Iran Broadcasting; included as a source of claims and framing, not verification.
+    collection_priority: state_media
+
+  - name: Xinhua — World
+    url: https://www.xinhuanet.com/english/rss/worldrss.xml
+    theatres: [global, us_china, russia_europe, middle_east]
+    source_quality: C
+    source_class: state_news_agency
+    origin_country: China
+    perspective_note: Chinese state news agency; retain its reporting and framing for comparative analysis.
+    collection_priority: state_media
+
+  - name: Xinhua — China
+    url: https://www.xinhuanet.com/english/rss/chinarss.xml
+    theatres: [us_china, global]
+    source_quality: C
+    source_class: state_news_agency
+    origin_country: China
+    perspective_note: Chinese state news agency; retain its reporting and framing for comparative analysis.
+    collection_priority: state_media
+
+# Primary-source HTML bulletins without a published RSS feed. The collector
+# extracts headline links only; the original page remains the source record.
+web_pages:
+  - name: Kurdistan Regional Government — DMI News
+    url: https://gov.krd/dmi-en/activities/categories/news/
+    path_prefixes: [/dmi-en/activities/news-and-press-releases/]
+    theatres: [iraq_kurdistan, middle_east]
     source_quality: B
+    source_class: official_regional_government
+    origin_country: Kurdistan Region / Iraq
+    perspective_note: Official Kurdistan Regional Government communication; represents the issuing administration's position.
+    collection_priority: primary
+
+  - name: Kurdistan Regional Government — Department of Foreign Relations
+    url: https://gov.krd/dfr-en/activities/categories/news/
+    path_prefixes: [/dfr-en/activities/]
+    theatres: [iraq_kurdistan, middle_east, global]
+    source_quality: B
+    source_class: official_regional_government
+    origin_country: Kurdistan Region / Iraq
+    perspective_note: Official KRG foreign-relations statements; represents the issuing administration's position.
+    collection_priority: primary
+
+  - name: Israel Defense Forces — Media Releases
+    url: https://www.idf.il/en/idf-media-releases/
+    path_prefixes: [/en/mini-sites/, /en/idf-media-releases/]
+    theatres: [middle_east, iran_israel_turkey]
+    source_quality: B
+    source_class: official_military
+    origin_country: Israel
+    perspective_note: Official Israeli military statements; operational claims require independent corroboration.
+    collection_priority: primary
+
+  - name: Iraqi News Agency — Latest
+    url: https://ina.iq/en/latest/
+    path_prefixes: [/en/]
+    theatres: [iraq_kurdistan, middle_east, global]
+    source_quality: C
+    source_class: state_news_agency
+    origin_country: Iraq
+    perspective_note: Iraq's official news agency; retain government and agency framing for comparison.
+    collection_priority: state_media
+
+  - name: China Ministry of Foreign Affairs — English
+    url: https://www.fmprc.gov.cn/eng/
+    path_prefixes: [/eng/]
+    theatres: [us_china, global, middle_east]
+    source_quality: B
+    source_class: official_foreign_ministry
+    origin_country: China
+    perspective_note: Official Chinese foreign-ministry statements; represents the issuing government's position.
+    collection_priority: primary
 
 # Domain severity weights. These apply only to analyst-entered domain assessments.
 domains:
