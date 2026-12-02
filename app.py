@@ -563,11 +563,51 @@ def render_workspace():
             else:
                 st.info("Historical trend will appear after you save assessments on multiple dates.")
 
+    elif page == "Source registry":
+        st.subheader("Source registry")
+        st.caption("An explicit map of who is speaking, from which institutional position, and how STRATA classifies the provenance.")
+        st.info("No source is excluded because it is state-aligned, partisan, controversial or potentially propagandistic. These labels describe ownership or institutional role; they do not rate truthfulness. You decide how much weight to give each claim.")
+        registry_rows = []
+        for kind, entries in (("RSS", CFG.get("feeds", [])), ("Official webpage", CFG.get("web_pages", []))):
+            for item in entries:
+                registry_rows.append({
+                    "Source": item.get("name", "Unnamed source"),
+                    "Ingestion": kind,
+                    "Country / institution": item.get("origin_country", "Unspecified"),
+                    "Provenance class": item.get("source_class", "Unprofiled"),
+                    "Collection tier": item.get("collection_priority", "discovery").upper(),
+                    "Perspective / provenance note": item.get("perspective_note", ""),
+                    "Endpoint": item.get("url", ""),
+                })
+        if registry_rows:
+            rdf = pd.DataFrame(registry_rows)
+            primary_count = sum(1 for x in registry_rows if x["Collection tier"] == "PRIMARY")
+            state_count = sum(1 for x in registry_rows if "state" in x["Provenance class"])
+            a, b, d = st.columns(3)
+            a.metric("Configured sources", len(registry_rows))
+            b.metric("Primary institutional sources", primary_count)
+            d.metric("State-affiliated sources", state_count)
+            st.dataframe(
+                rdf,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "Endpoint": st.column_config.LinkColumn("Source endpoint", display_text="Open"),
+                    "Perspective / provenance note": st.column_config.TextColumn(width="large"),
+                },
+                height=620,
+            )
+        else:
+            st.warning("No sources are currently configured.")
+        st.markdown("**Interpretation rule**")
+        st.write("Official statements are evidence that an institution made a statement, not automatic proof that the described event occurred. State-funded or state-aligned outlets remain visible so their claims can be compared across competing narratives and independent evidence.")
+
     elif page == "Source health":
         st.subheader("Connector health and collection latency")
         connector_status = [
             {"Connector": "GDELT DOC API", "Configured": os.getenv("GDELT_ENABLED", "true").lower() in {"1", "true", "yes", "on"}},
             {"Connector": "Configured RSS feeds", "Configured": bool(CFG.get("feeds"))},
+            {"Connector": "Official webpage bulletins", "Configured": bool(CFG.get("web_pages"))},
             {"Connector": "X API v2", "Configured": bool(os.getenv("X_BEARER_TOKEN"))},
             {"Connector": "ACLED API", "Configured": bool(os.getenv("ACLED_USERNAME") and os.getenv("ACLED_PASSWORD"))},
             {"Connector": "NASA FIRMS", "Configured": bool(os.getenv("FIRMS_MAP_KEY"))},
@@ -614,8 +654,9 @@ def render_workspace():
     - The score is not a probability of war and should not be read as a countdown.
 
     ### Connector limitations
-    - **GDELT:** multilingual media discovery, not independent verification. The worker polls overlapping one-hour windows every 15 minutes to reduce gaps and deduplicates exact URLs.
-    - **RSS:** publisher-specific feed URLs can change; edit `config.yaml` and monitor Source health.
+    - **GDELT:** multilingual publisher discovery, not independent verification. To reduce HTTP 429 rate limits, STRATA requests one theatre per collection cycle; a six-theatre rotation takes about 90 minutes and uses a four-hour overlap window.
+    - **RSS / official webpages:** the default mix prioritises government and military releases while retaining state news agencies and state-funded broadcasters from multiple countries. Page ingestion captures headline links from configured institutional pages; verify each original item.
+    - **Source context:** ownership, state affiliation, and issuing institution are recorded as provenance metadata. STRATA does not suppress sources because they are controversial or appear propagandistic. These labels are not truth ratings.
     - **X:** requires an approved developer app and bearer token. Recent Search only reaches the preceding seven days; commercial terms and limits apply.
     - **ACLED:** requires a myACLED account and OAuth credentials. ACLED's reporting cadence is not equivalent to real-time event detection.
     - **NASA FIRMS:** requires a free MAP_KEY. Thermal anomalies can be fires, industrial activity or other heat sources; they are never automatically classified as attacks.
@@ -632,7 +673,7 @@ def render_workspace():
         st.markdown("- [Telegram Bot API](https://core.telegram.org/bots/api)")
         st.markdown("- [Render Blueprint specification](https://render.com/docs/blueprint-spec)")
 
-    st.caption("STRATA Live is an open-source intelligence triage and structured-analysis aid. It is not a classified feed, an autonomous intelligence service, or a substitute for human verification.")
+    st.caption("STRATA Live is an open-source intelligence triage and structured-analysis aid. It does not automatically verify claims, infer source truthfulness, or replace analyst judgement.")
 
 
 render_workspace()
