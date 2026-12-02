@@ -119,11 +119,38 @@ feeds:
     perspective_note: Chinese state news agency; retain its reporting and framing for comparative analysis.
     collection_priority: state_media
 
+  - name: Official website of the President of Ukraine — News
+    url: https://www.president.gov.ua/en/rss/news/all.rss
+    theatres: [global, russia_europe]
+    source_quality: B
+    source_class: official_executive
+    origin_country: Ukraine
+    perspective_note: Official statements and communications from Ukraine's presidency; reflects the Ukrainian executive's position.
+    collection_priority: primary
+
+  - name: Anadolu Agency — English
+    url: https://www.aa.com.tr/en/rss/default?cat=europe
+    theatres: [global, middle_east, iran_israel_turkey, russia_europe]
+    source_quality: C
+    source_class: state_news_agency
+    origin_country: Türkiye
+    perspective_note: Turkish state news agency; retain its reporting and framing for comparison with other sources.
+    collection_priority: state_media
+
+  - name: SANA — English
+    url: https://sana.sy/en/?feed=rss2
+    theatres: [global, middle_east]
+    source_quality: C
+    source_class: state_news_agency
+    origin_country: Syria
+    perspective_note: Syrian state news agency; retain its official and state-aligned reporting as source material, not verification.
+    collection_priority: state_media
+
 # Primary-source HTML bulletins without a published RSS feed. The collector
 # extracts headline links only; the original page remains the source record.
 web_pages:
   - name: Kurdistan Regional Government — DMI News
-    url: https://gov.krd/dmi-en/activities/categories/news/
+    url: https://gov.krd/dmi-en/activities/
     path_prefixes: [/dmi-en/activities/news-and-press-releases/]
     theatres: [iraq_kurdistan, middle_east]
     source_quality: B
@@ -170,6 +197,26 @@ web_pages:
     source_class: official_foreign_ministry
     origin_country: China
     perspective_note: Official Chinese foreign-ministry statements; represents the issuing government's position.
+    collection_priority: primary
+
+  - name: NATO — Press releases
+    url: https://www.nato.int/cps/en/natohq/press_releases.htm
+    path_prefixes: [/cps/en/natohq/news_]
+    theatres: [global, russia_europe, middle_east]
+    source_quality: B
+    source_class: official_intergovernmental
+    origin_country: NATO
+    perspective_note: Official NATO press releases; statements reflect the Alliance's institutional position.
+    collection_priority: primary
+
+  - name: US Department of State — Press releases
+    url: https://www.state.gov/press-releases/
+    path_prefixes: [/press-releases/]
+    theatres: [global, middle_east, us_china, russia_europe]
+    source_quality: B
+    source_class: official_foreign_ministry
+    origin_country: United States
+    perspective_note: Official US State Department communications; statements reflect the issuing government's position.
     collection_priority: primary
 
 # Domain severity weights. These apply only to analyst-entered domain assessments.
