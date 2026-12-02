@@ -3,6 +3,7 @@ import hmac
 import os
 from datetime import datetime, timezone, date, timedelta
 from zoneinfo import ZoneInfo
+from urllib.parse import urlsplit
 
 import pandas as pd
 import streamlit as st
@@ -11,6 +12,101 @@ import streamlit as st
 # values into the environment before importing strata.db (which creates its engine
 # at import time). Locally, ordinary environment variables continue to work.
 st.set_page_config(page_title="STRATA Live", page_icon="◈", layout="wide")
+st.markdown("""
+<style>
+:root {
+  --strata-bg: #0a1120;
+  --strata-panel: #101b2d;
+  --strata-panel-2: #142239;
+  --strata-line: rgba(148, 163, 184, .18);
+  --strata-muted: #91a2b9;
+  --strata-text: #e7eef8;
+  --strata-accent: #e6a94b;
+}
+[data-testid="stAppViewContainer"] {
+  background:
+    radial-gradient(circle at 78% 0%, rgba(27, 75, 111, .22), transparent 30rem),
+    linear-gradient(180deg, #0a1120 0%, #0b1424 100%);
+  color: var(--strata-text);
+}
+[data-testid="stHeader"] { background: rgba(10, 17, 32, .82); }
+[data-testid="stSidebar"] {
+  background: linear-gradient(180deg, #0d1829 0%, #0a1220 100%);
+  border-right: 1px solid var(--strata-line);
+}
+[data-testid="stSidebar"] * { color: #dbe6f4; }
+.main .block-container {
+  max-width: 1540px;
+  padding-top: 2rem;
+  padding-bottom: 4rem;
+}
+h1, h2, h3 { letter-spacing: -.035em; color: #f3f6fb; }
+h1 { font-weight: 760; }
+h2 { font-weight: 690; }
+p, label, .stMarkdown { color: #d4deeb; }
+.strata-eyebrow {
+  color: var(--strata-accent);
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .19em;
+  text-transform: uppercase;
+  margin: 0 0 .5rem 0;
+}
+.strata-hero {
+  padding: 1.35rem 1.5rem 1.45rem 1.5rem;
+  border: 1px solid rgba(148,163,184,.2);
+  border-radius: 18px;
+  background:
+    linear-gradient(112deg, rgba(20,34,57,.97), rgba(13,25,42,.92)),
+    radial-gradient(circle at 90% 10%, rgba(230,169,75,.13), transparent 22rem);
+  box-shadow: 0 18px 45px rgba(0,0,0,.16);
+  margin: .25rem 0 1.3rem 0;
+}
+.strata-hero h1 { margin: 0; font-size: clamp(2rem, 4vw, 3.1rem); }
+.strata-hero p { margin: .45rem 0 0 0; color: #9fb0c6; max-width: 850px; }
+.strata-rule { height: 1px; background: var(--strata-line); margin: 1.1rem 0; }
+[data-testid="stMetric"] {
+  background: linear-gradient(150deg, rgba(20,34,57,.96), rgba(14,25,42,.95));
+  border: 1px solid var(--strata-line);
+  border-radius: 15px;
+  padding: .9rem 1rem;
+}
+[data-testid="stMetricLabel"] { color: #9fb0c6 !important; font-size: .78rem; }
+[data-testid="stMetricValue"] { color: #f4f7fb !important; font-weight: 760; }
+[data-testid="stVerticalBlockBorderWrapper"] {
+  border-color: var(--strata-line) !important;
+  background: rgba(16,27,45,.72);
+  border-radius: 15px;
+}
+.stButton > button, .stDownloadButton > button {
+  border-radius: 10px;
+  border: 1px solid rgba(230,169,75,.42);
+  background: rgba(230,169,75,.10);
+  color: #f5d59f;
+  font-weight: 650;
+}
+.stButton > button:hover, .stDownloadButton > button:hover {
+  border-color: var(--strata-accent);
+  background: rgba(230,169,75,.18);
+  color: #fff1d3;
+}
+[data-testid="stDataFrame"] {
+  border: 1px solid var(--strata-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+[data-testid="stAlert"] { border-radius: 12px; }
+.stTabs [data-baseweb="tab-list"] { gap: .35rem; }
+.stTabs [data-baseweb="tab"] {
+  background: rgba(20,34,57,.55);
+  border-radius: 9px 9px 0 0;
+  padding: .55rem .85rem;
+}
+a { color: #e8b965 !important; }
+small, [data-testid="stCaptionContainer"] { color: var(--strata-muted) !important; }
+#MainMenu, footer { visibility: hidden; }
+</style>
+""", unsafe_allow_html=True)
 try:
     for _key, _value in st.secrets.items():
         if isinstance(_value, (str, int, float, bool)):
@@ -21,7 +117,7 @@ except Exception:
     pass
 
 from strata.config import load_config
-from strata.db import SessionLocal, init_db, Article, Assessment, AssessmentOverride, SourceHealth
+from strata.db import SessionLocal, init_db, Article, Assessment, AssessmentOverride, SourceHealth, DATABASE_URL as ACTIVE_DATABASE_URL
 from strata.scoring import score_assessments, risk_label, apply_override, OVERRIDE_RULES
 
 CFG = load_config()
@@ -30,6 +126,15 @@ DOMAINS = CFG.get("domains", [])
 THEATRE_NAMES = {t["id"]: t["name"] for t in THEATRES}
 DOMAIN_NAMES = {d["id"]: d["name"] for d in DOMAINS}
 BAGHDAD = ZoneInfo("Asia/Baghdad")
+DB_PARTS = urlsplit(ACTIVE_DATABASE_URL)
+DB_HOST = DB_PARTS.hostname or "local SQLite"
+DB_BACKEND = "Supabase PostgreSQL" if ACTIVE_DATABASE_URL.startswith(("postgresql://", "postgresql+psycopg://", "postgres://")) else "Local SQLite"
+
+# In the deployed single-user app, silently falling back to an empty local database
+# is dangerous: the collector may be writing to Supabase while this UI looks empty.
+if os.getenv("APP_PASSWORD") and DB_BACKEND != "Supabase PostgreSQL":
+    st.error("STRATA is not connected to Supabase. The dashboard is using a local database fallback. Configure DATABASE_URL in Streamlit → Settings → Secrets, then reboot the app.")
+    st.stop()
 
 
 def authenticate() -> bool:
@@ -96,6 +201,7 @@ def article_to_dict(a):
         "Source time (Baghdad)": local_time(a.published_at),
         "Source": a.source_name,
         "Type": a.source_type,
+        "Source context": ((a.raw or {}).get("source_profile") or {}).get("source_class", "Unprofiled"),
         "Headline / observation": a.title,
         "Theatres": ", ".join(THEATRE_NAMES.get(x, x) for x in (a.theatre_tags or [])),
         "Review": a.review_status,
@@ -105,32 +211,52 @@ def article_to_dict(a):
     }
 
 
-with get_session() as session:
-    articles_total = session.query(Article).count()
-    unreviewed_total = session.query(Article).filter(Article.review_status == "Unreviewed").count()
-    priority_total = session.query(Article).filter(Article.priority_review.is_(True), Article.review_status == "Unreviewed").count()
-    latest_collected = session.query(Article.collected_at).order_by(Article.collected_at.desc()).first()
-    latest_collected = latest_collected[0] if latest_collected else None
+try:
+    with get_session() as session:
+        articles_total = session.query(Article).count()
+        unreviewed_total = session.query(Article).filter(Article.review_status == "Unreviewed").count()
+        priority_total = session.query(Article).filter(Article.priority_review.is_(True), Article.review_status == "Unreviewed").count()
+        latest_collected = session.query(Article.collected_at).order_by(Article.collected_at.desc()).first()
+        latest_collected = latest_collected[0] if latest_collected else None
+except Exception as exc:
+    st.error("STRATA cannot read its configured PostgreSQL database.")
+    st.caption(f"Configured endpoint: {DB_HOST} · Backend: {DB_BACKEND}")
+    st.code(f"{type(exc).__name__}: {str(exc)[:500]}")
+    st.stop()
 
 st.sidebar.title("STRATA Live")
 st.sidebar.caption("Strategic Tension & Readiness Assessment")
-page = st.sidebar.radio("Workspace", ["Overview", "Live intelligence", "Review queue", "STRATA assessments", "Source health", "Methodology & setup"])
+st.sidebar.caption(f"Database: {DB_BACKEND} · {DB_HOST}")
+page = st.sidebar.radio("Workspace", ["Overview", "Live intelligence", "Review queue", "STRATA assessments", "Source registry", "Source health", "Methodology & setup"])
 st.sidebar.divider()
 st.sidebar.write("**System status**")
 st.sidebar.metric("Stored source items", f"{articles_total:,}")
 st.sidebar.metric("Awaiting review", f"{unreviewed_total:,}")
 st.sidebar.metric("Priority review flags", f"{priority_total:,}")
 st.sidebar.caption(f"Latest collection: {local_time(latest_collected)}")
+if st.sidebar.button("Refresh data"):
+    st.rerun()
 if st.sidebar.button("Sign out"):
     st.session_state.pop("authenticated", None)
     st.rerun()
 
 @st.fragment(run_every="60s")
 def render_workspace():
-    st.title("STRATA Live")
-    st.caption("Live source collection · evidence review · analyst-maintained escalation assessments")
+    st.markdown("""
+    <div class="strata-hero">
+      <div class="strata-eyebrow">STRATA / OPEN-SOURCE INTELLIGENCE WORKBENCH</div>
+      <h1>Geopolitical Situation Monitor</h1>
+      <p>Six theatres · primary statements · state-aligned narratives · conflict indicators · analyst verification</p>
+    </div>
+    """, unsafe_allow_html=True)
 
     if page == "Overview":
+        k1, k2, k3, k4 = st.columns(4)
+        k1.metric("Collected records", f"{articles_total:,}")
+        k2.metric("Awaiting review", f"{unreviewed_total:,}")
+        k3.metric("Priority review", f"{priority_total:,}")
+        k4.metric("Database", "CONNECTED", help=f"{DB_BACKEND} · {DB_HOST}")
+        st.markdown('<div class="strata-rule"></div>', unsafe_allow_html=True)
         st.subheader("Theatre overview")
         st.caption("Every theatre is displayed independently. Scores are analyst-entered and are not automatically inferred from headlines.")
         cards = st.columns(3)
@@ -173,6 +299,12 @@ def render_workspace():
                             st.markdown(f"**{a.title}**")
                             if a.snippet:
                                 st.write(a.snippet[:380] + ("…" if len(a.snippet) > 380 else ""))
+                            profile = (a.raw or {}).get("source_profile") or {}
+                            if profile:
+                                st.caption(
+                                    f"{profile.get('source_class', 'Source')} · {profile.get('origin_country', 'Unspecified')} · "
+                                    f"{profile.get('collection_priority', 'discovery').upper()}"
+                                )
                             st.caption("Theatres: " + (", ".join(THEATRE_NAMES.get(x, x) for x in (a.theatre_tags or [])) or "Unclassified"))
                             if a.url:
                                 st.markdown(f"[Open original source]({a.url})")
@@ -198,10 +330,22 @@ def render_workspace():
     elif page == "Live intelligence":
         st.subheader("Incoming source items")
         theatre_options = {"All theatres": None} | {t["name"]: t["id"] for t in THEATRES}
-        c1, c2, c3 = st.columns([1, 1, 1])
+        c1, c2, c3, c4 = st.columns([1, 1, 1, 1])
         theatre_name = c1.selectbox("Theatre", list(theatre_options.keys()))
         lookback = c2.selectbox("Time window", ["24 hours", "72 hours", "7 days", "30 days", "All stored"], index=2)
         status_filter = c3.selectbox("Review status", ["All", "Unreviewed", "Single-source", "Corroborated", "Verified", "Debunked"])
+        search_text = c4.text_input("Search headlines / text")
+        source_filter = st.selectbox("Source profile", ["All profiles", "Official primary source", "State news agency", "State-funded / state-affiliated media", "GDELT media discovery"])
+        source_class_labels = {
+            "official_military": "Official primary source",
+            "official_executive": "Official primary source",
+            "official_regional_government": "Official primary source",
+            "official_foreign_ministry": "Official primary source",
+            "state_news_agency": "State news agency",
+            "state_funded_broadcaster": "State-funded / state-affiliated media",
+            "state_affiliated_broadcaster": "State-funded / state-affiliated media",
+            "aggregated_publisher_index": "GDELT media discovery",
+        }
         cutoff_map = {"24 hours": timedelta(hours=24), "72 hours": timedelta(hours=72), "7 days": timedelta(days=7), "30 days": timedelta(days=30)}
         with get_session() as session:
             q = session.query(Article).order_by(Article.collected_at.desc()).limit(2000)
@@ -213,6 +357,11 @@ def render_workspace():
                 rows = [a for a in rows if a.collected_at and (a.collected_at.replace(tzinfo=timezone.utc) if a.collected_at.tzinfo is None else a.collected_at) >= cutoff]
             if status_filter != "All":
                 rows = [a for a in rows if a.review_status == status_filter]
+            if search_text.strip():
+                needle = search_text.strip().lower()
+                rows = [a for a in rows if needle in (a.title or "").lower() or needle in (a.snippet or "").lower() or needle in (a.source_name or "").lower()]
+            if source_filter != "All profiles":
+                rows = [a for a in rows if source_class_labels.get(((a.raw or {}).get("source_profile") or {}).get("source_class", ""), "Unprofiled") == source_filter]
             if rows:
                 df = pd.DataFrame([article_to_dict(a) for a in rows])
                 st.dataframe(df, use_container_width=True, hide_index=True,
@@ -243,6 +392,9 @@ def render_workspace():
                 st.markdown(f"### {selected.title}")
                 st.write(selected.snippet or "No snippet supplied by source.")
                 st.write(f"**Source:** {selected.source_name}  ·  **Type:** {selected.source_type}  ·  **Collected:** {local_time(selected.collected_at)}")
+                selected_profile = (selected.raw or {}).get("source_profile") or {}
+                if selected_profile:
+                    st.info(f"{selected_profile.get('source_class', 'Source')} · {selected_profile.get('origin_country', 'Unspecified')}: {selected_profile.get('perspective_note', '')}")
                 st.write("**Theatres:** " + (", ".join(THEATRE_NAMES.get(x, x) for x in (selected.theatre_tags or [])) or "Unclassified"))
                 if selected.url:
                     st.markdown(f"[Open original source]({selected.url})")
