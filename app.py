@@ -14,7 +14,7 @@ st.set_page_config(page_title="STRATA Live", page_icon="◈", layout="wide")
 try:
     for _key, _value in st.secrets.items():
         if isinstance(_value, (str, int, float, bool)):
-            os.environ.setdefault(str(_key), str(_value))
+            os.environ[str(_key)] = str(_value)
 except Exception:
     # No secrets file is normal during local development; APP_PASSWORD validation
     # below will explain if a required setting is absent.
