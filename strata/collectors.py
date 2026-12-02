@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 import time
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode, urljoin
 
 import requests
 from bs4 import BeautifulSoup
