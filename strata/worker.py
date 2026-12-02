@@ -9,7 +9,7 @@ from datetime import datetime, timezone, timedelta
 
 from .config import load_config
 from .db import SessionLocal, init_db, AppState, SourceHealth
-from .collectors import (collect_gdelt, collect_rss, collect_x, collect_acled,
+from .collectors import (collect_gdelt, collect_rss, collect_web_pages, collect_x, collect_acled,
                          collect_firms, poll_telegram_updates, record_health)
 from .alerts import dispatch_pending_alerts
 
@@ -65,23 +65,48 @@ def source_group_due(source_names: list[str], interval_seconds: int) -> bool:
     return False
 
 
+def select_rotating_theatre(theatres: list[dict], cursor: int) -> tuple[list[dict], int]:
+    """Return one theatre and the next cursor; an empty list stays empty."""
+    if not theatres:
+        return [], 0
+    index = int(cursor) % len(theatres)
+    return [theatres[index]], (index + 1) % len(theatres)
+
+
 def run_once(cfg: dict) -> None:
     """One scheduled collection cycle; suitable for GitHub Actions."""
     global TELEGRAM_OFFSET
+    cycle_started = datetime.now(timezone.utc)
     init_db()
     cfg["priority_terms"] = cfg.get("priority_terms", [])
+
+    # Persist both intake state and the GDELT rotation. One theatre query per
+    # scheduled cycle reduces rate pressure; the six-theatre sweep takes ~90 min.
     with session_scope() as session:
         saved_offset = session.get(AppState, "telegram_update_offset")
         TELEGRAM_OFFSET = int(saved_offset.value) if saved_offset and saved_offset.value.isdigit() else None
 
-    # Core public discovery runs on every 15-minute workflow cycle.
+        cursor_row = session.get(AppState, "gdelt_theatre_cursor")
+        try:
+            cursor = int(cursor_row.value) if cursor_row else 0
+        except (TypeError, ValueError):
+            cursor = 0
+        cfg["gdelt_theatres"], next_cursor = select_rotating_theatre(cfg.get("theatres", []), cursor)
+        if cursor_row is None:
+            session.add(AppState(key="gdelt_theatre_cursor", value=str(next_cursor)))
+        else:
+            cursor_row.value = str(next_cursor)
+            cursor_row.updated_at = datetime.now(timezone.utc)
+        session.commit()
+
     run_collection("GDELT", collect_gdelt, cfg)
     run_collection("RSS", collect_rss, cfg)
-    # Optional. The collector exits without an API token.
+    run_collection("Official webpages", collect_web_pages, cfg)
+
+    # Optional providers exit without credentials; no placeholder secrets are required.
     if os.getenv("X_BEARER_TOKEN", "").strip():
         run_collection("X Recent Search", collect_x, cfg)
 
-    # Slower providers are rate-limited by persisted last-success timestamps.
     acled_names = ["ACLED API · Global updates"]
     if os.getenv("ACLED_USERNAME", "").strip() and os.getenv("ACLED_PASSWORD", "").strip():
         interval = int(cfg["app"].get("acled_interval_seconds", 14400))
@@ -99,7 +124,6 @@ def run_once(cfg: dict) -> None:
         if source_group_due(firms_names, interval):
             run_collection("NASA FIRMS", collect_firms, cfg)
 
-    # Bot intake is polled once per workflow run in this free scheduled deployment.
     if os.getenv("TELEGRAM_BOT_TOKEN", "").strip() and os.getenv("TELEGRAM_INGEST_ENABLED", "false").lower() in {"1", "true", "yes", "on"}:
         with session_scope() as session:
             prior_offset = TELEGRAM_OFFSET
@@ -112,13 +136,23 @@ def run_once(cfg: dict) -> None:
                     state.value = str(TELEGRAM_OFFSET)
                 session.commit()
 
-    # Outbound alerts are sent after this cycle's new items have been stored.
     with session_scope() as session:
         sent = dispatch_pending_alerts(session)
         if sent:
             LOG.info("Dispatched %s priority-review alerts", sent)
-    LOG.info("Scheduled STRATA collection cycle complete")
 
+        # A green workflow must not conceal connector errors. Record and expose
+        # all failures from this cycle, then fail the job after every source ran.
+        failures = session.query(SourceHealth).filter(
+            SourceHealth.last_attempt >= cycle_started,
+            SourceHealth.ok.is_(False),
+        ).all()
+
+    LOG.info("Scheduled STRATA collection cycle complete")
+    if failures:
+        failure_summary = "; ".join(f"{row.source_name}: {row.message or 'failed'}" for row in failures)
+        LOG.error("Connector failure(s) in this collection cycle: %s", failure_summary)
+        raise RuntimeError(f"{len(failures)} connector(s) failed during this collection cycle. See Source health and job logs.")
 
 def run_continuous(cfg: dict) -> None:
     """Long-running mode retained for optional self-hosted deployments."""
