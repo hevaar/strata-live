@@ -347,6 +347,7 @@ def render_workspace():
             "official_executive": "Official primary source",
             "official_regional_government": "Official primary source",
             "official_foreign_ministry": "Official primary source",
+            "official_intergovernmental": "Official primary source",
             "state_news_agency": "State news agency",
             "state_funded_broadcaster": "State-funded / state-affiliated media",
             "state_affiliated_broadcaster": "State-funded / state-affiliated media",
