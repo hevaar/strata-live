@@ -81,3 +81,63 @@ def test_store_item_uses_external_ids_and_merges_theatre_tags():
         assert session.query(Article).count() == 2
         saved = session.query(Article).filter(Article.title == "Event one").one()
         assert set(saved.theatre_tags) == {"global", "iraq_kurdistan"}
+
+
+
+def test_webpage_headline_extraction_respects_path_prefixes():
+    from strata.collectors import extract_webpage_entries
+
+    html = """
+    <html><body>
+      <nav><a href="/dmi-en/activities/categories/news/">All news</a></nav>
+      <article>
+        <a href="/dmi-en/activities/news-and-press-releases/2026/january/official-announcement/">
+          Government announces new regional security coordination agreement
+        </a>
+        <p>The Department issued a statement about the agreement.</p>
+        <time datetime="2026-01-12T10:00:00Z">12 January 2026</time>
+      </article>
+      <article>
+        <a href="https://example.org/unrelated">An unrelated external article with a long enough headline</a>
+      </article>
+    </body></html>
+    """
+    page_cfg = {
+        "path_prefixes": ["/dmi-en/activities/news-and-press-releases/"]
+    }
+    entries = extract_webpage_entries(
+        html, "https://gov.krd/dmi-en/activities/categories/news/", page_cfg
+    )
+    assert len(entries) == 1
+    assert entries[0]["title"].startswith("Government announces")
+    assert entries[0]["link"].startswith("https://gov.krd/dmi-en/")
+
+
+def test_gdelt_theatre_rotation_returns_one_theatre_and_advances_cursor():
+    from strata.worker import select_rotating_theatre
+
+    theatres = [{"id": "a"}, {"id": "b"}, {"id": "c"}]
+    selected, next_cursor = select_rotating_theatre(theatres, 1)
+    assert selected == [{"id": "b"}]
+    assert next_cursor == 2
+    selected, next_cursor = select_rotating_theatre(theatres, 2)
+    assert selected == [{"id": "c"}]
+    assert next_cursor == 0
+    selected, next_cursor = select_rotating_theatre(theatres, 9)
+    assert selected == [{"id": "a"}]
+    assert next_cursor == 1
+    assert select_rotating_theatre([], 0) == ([], 0)
+
+
+def test_source_mix_includes_primary_and_state_aligned_provenance_without_mainstream_default_feeds():
+    cfg = load_config()
+    names = {f["name"] for f in cfg.get("feeds", [])}
+    assert "IRNA — English" in names
+    assert "Press TV" in names
+    assert "RT — English" in names
+    assert "Sputnik International" in names
+    assert "Xinhua — World" in names
+    assert "US Department of Defense — News Releases" in names
+    assert not any(name.startswith(("BBC", "Al Jazeera", "The Guardian")) for name in names)
+    assert any(p["name"].startswith("Israel Defense Forces") for p in cfg.get("web_pages", []))
+    assert any(p["name"].startswith("Kurdistan Regional Government") for p in cfg.get("web_pages", []))
