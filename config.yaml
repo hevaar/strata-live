@@ -41,7 +41,7 @@ feeds:
   - name: US Department of Defense — News Releases
     url: https://www.war.gov/news/rss_releases2.xml
     theatres: [global, middle_east, us_china, russia_europe]
-    source_quality: B
+    source_quality: U
     source_class: official_military
     origin_country: United States
     perspective_note: Official US defence-department releases; statements represent the issuing institution's position.
@@ -50,7 +50,7 @@ feeds:
   - name: Kremlin — Presidential News
     url: https://kremlin.ru/events/president/news/feed
     theatres: [global, russia_europe, middle_east]
-    source_quality: B
+    source_quality: U
     source_class: official_executive
     origin_country: Russia
     perspective_note: Official statements and activity of the Russian presidency; represents the Russian executive's position.
@@ -59,7 +59,7 @@ feeds:
   - name: TASS — English
     url: https://tass.com/rss/v2.xml
     theatres: [global, russia_europe, middle_east, us_china]
-    source_quality: C
+    source_quality: U
     source_class: state_news_agency
     origin_country: Russia
     perspective_note: Russian state news agency; retain its reporting and framing for comparison with other sources.
@@ -68,7 +68,7 @@ feeds:
   - name: RT — English
     url: https://www.rt.com/rss/
     theatres: [global, russia_europe, middle_east, us_china]
-    source_quality: C
+    source_quality: U
     source_class: state_funded_broadcaster
     origin_country: Russia
     perspective_note: Russian state-funded international broadcaster; included as a source of claims and official-aligned framing, not as verification.
@@ -77,7 +77,7 @@ feeds:
   - name: Sputnik International
     url: https://sputniknews.com/export/rss2/archive/index.xml
     theatres: [global, russia_europe, middle_east, us_china]
-    source_quality: C
+    source_quality: U
     source_class: state_funded_broadcaster
     origin_country: Russia
     perspective_note: Russian state-funded international outlet; included for comparative narrative monitoring, not as verification.
@@ -86,7 +86,7 @@ feeds:
   - name: IRNA — English
     url: https://en.irna.ir/rss
     theatres: [global, middle_east, iran_israel_turkey, iraq_kurdistan]
-    source_quality: C
+    source_quality: U
     source_class: state_news_agency
     origin_country: Iran
     perspective_note: Iranian state news agency; retain Iranian official and state-aligned narratives for comparison.
@@ -95,7 +95,7 @@ feeds:
   - name: Press TV
     url: https://www.presstv.ir/rss.xml
     theatres: [global, middle_east, iran_israel_turkey, iraq_kurdistan]
-    source_quality: C
+    source_quality: U
     source_class: state_affiliated_broadcaster
     origin_country: Iran
     perspective_note: English-language broadcaster affiliated with Islamic Republic of Iran Broadcasting; included as a source of claims and framing, not verification.
@@ -104,7 +104,7 @@ feeds:
   - name: Xinhua — World
     url: https://www.xinhuanet.com/english/rss/worldrss.xml
     theatres: [global, us_china, russia_europe, middle_east]
-    source_quality: C
+    source_quality: U
     source_class: state_news_agency
     origin_country: China
     perspective_note: Chinese state news agency; retain its reporting and framing for comparative analysis.
@@ -113,7 +113,7 @@ feeds:
   - name: Xinhua — China
     url: https://www.xinhuanet.com/english/rss/chinarss.xml
     theatres: [us_china, global]
-    source_quality: C
+    source_quality: U
     source_class: state_news_agency
     origin_country: China
     perspective_note: Chinese state news agency; retain its reporting and framing for comparative analysis.
@@ -122,7 +122,7 @@ feeds:
   - name: Official website of the President of Ukraine — News
     url: https://www.president.gov.ua/en/rss/news/all.rss
     theatres: [global, russia_europe]
-    source_quality: B
+    source_quality: U
     source_class: official_executive
     origin_country: Ukraine
     perspective_note: Official statements and communications from Ukraine's presidency; reflects the Ukrainian executive's position.
@@ -131,7 +131,7 @@ feeds:
   - name: Anadolu Agency — English
     url: https://www.aa.com.tr/en/rss/default?cat=europe
     theatres: [global, middle_east, iran_israel_turkey, russia_europe]
-    source_quality: C
+    source_quality: U
     source_class: state_news_agency
     origin_country: Türkiye
     perspective_note: Turkish state news agency; retain its reporting and framing for comparison with other sources.
@@ -140,7 +140,7 @@ feeds:
   - name: SANA — English
     url: https://sana.sy/en/?feed=rss2
     theatres: [global, middle_east]
-    source_quality: C
+    source_quality: U
     source_class: state_news_agency
     origin_country: Syria
     perspective_note: Syrian state news agency; retain its official and state-aligned reporting as source material, not verification.
@@ -153,7 +153,7 @@ web_pages:
     url: https://gov.krd/dmi-en/activities/
     path_prefixes: [/dmi-en/activities/news-and-press-releases/]
     theatres: [iraq_kurdistan, middle_east]
-    source_quality: B
+    source_quality: U
     source_class: official_regional_government
     origin_country: Kurdistan Region / Iraq
     perspective_note: Official Kurdistan Regional Government communication; represents the issuing administration's position.
@@ -163,7 +163,7 @@ web_pages:
     url: https://gov.krd/dfr-en/activities/categories/news/
     path_prefixes: [/dfr-en/activities/]
     theatres: [iraq_kurdistan, middle_east, global]
-    source_quality: B
+    source_quality: U
     source_class: official_regional_government
     origin_country: Kurdistan Region / Iraq
     perspective_note: Official KRG foreign-relations statements; represents the issuing administration's position.
@@ -173,7 +173,7 @@ web_pages:
     url: https://www.idf.il/en/idf-media-releases/
     path_prefixes: [/en/mini-sites/, /en/idf-media-releases/]
     theatres: [middle_east, iran_israel_turkey]
-    source_quality: B
+    source_quality: U
     source_class: official_military
     origin_country: Israel
     perspective_note: Official Israeli military statements; operational claims require independent corroboration.
@@ -183,7 +183,7 @@ web_pages:
     url: https://ina.iq/en/latest/
     path_prefixes: [/en/]
     theatres: [iraq_kurdistan, middle_east, global]
-    source_quality: C
+    source_quality: U
     source_class: state_news_agency
     origin_country: Iraq
     perspective_note: Iraq's official news agency; retain government and agency framing for comparison.
@@ -193,7 +193,7 @@ web_pages:
     url: https://www.fmprc.gov.cn/eng/
     path_prefixes: [/eng/]
     theatres: [us_china, global, middle_east]
-    source_quality: B
+    source_quality: U
     source_class: official_foreign_ministry
     origin_country: China
     perspective_note: Official Chinese foreign-ministry statements; represents the issuing government's position.
@@ -203,7 +203,7 @@ web_pages:
     url: https://www.nato.int/cps/en/natohq/press_releases.htm
     path_prefixes: [/cps/en/natohq/news_]
     theatres: [global, russia_europe, middle_east]
-    source_quality: B
+    source_quality: U
     source_class: official_intergovernmental
     origin_country: NATO
     perspective_note: Official NATO press releases; statements reflect the Alliance's institutional position.
@@ -213,7 +213,7 @@ web_pages:
     url: https://www.state.gov/press-releases/
     path_prefixes: [/press-releases/]
     theatres: [global, middle_east, us_china, russia_europe]
-    source_quality: B
+    source_quality: U
     source_class: official_foreign_ministry
     origin_country: United States
     perspective_note: Official US State Department communications; statements reflect the issuing government's position.
