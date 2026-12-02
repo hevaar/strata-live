@@ -35,7 +35,7 @@ class Article(Base):
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
     theatre_tags: Mapped[list] = mapped_column(JSON, default=list)
-    source_quality: Mapped[str] = mapped_column(String(1), default="C")
+    source_quality: Mapped[str] = mapped_column(String(1), default="U")
     review_status: Mapped[str] = mapped_column(String(30), default="Unreviewed", index=True)
     confidence: Mapped[str] = mapped_column(String(20), default="Unassessed")
     severity: Mapped[int | None] = mapped_column(Integer, nullable=True)
