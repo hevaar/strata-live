@@ -137,8 +137,15 @@ def store_item(session, item: dict, priority_terms: list[str]) -> tuple[Article,
             row.snippet = new_snippet[:5000]
         if item.get("raw"):
             merged_raw = dict(row.raw or {})
+            prior_profile = merged_raw.get("source_profile")
+            incoming_profile = item["raw"].get("source_profile")
             merged_raw.update(item["raw"])
             row.raw = merged_raw
+            # Older articles received automatic B/C defaults before source
+            # provenance existed. When the profile is first attached, reset
+            # unreviewed records to U; only the analyst should assign A-D.
+            if incoming_profile and not prior_profile and row.review_status == "Unreviewed":
+                row.source_quality = "U"
         return row, False
 
     title = (item.get("title") or "Untitled source item").strip()[:1000]
