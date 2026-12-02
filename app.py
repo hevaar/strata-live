@@ -642,10 +642,11 @@ def render_workspace():
             else:
                 st.info("The worker has not reported a collection cycle yet.")
         st.markdown("**Expected schedules**")
-        st.write(f"GDELT / RSS / X: {CFG['app'].get('poll_interval_seconds', 900) // 60} minutes")
-        st.write(f"ACLED: {CFG['app'].get('acled_interval_seconds', 14400) // 3600} hours")
-        st.write(f"NASA FIRMS: {CFG['app'].get('firms_interval_seconds', 3600) // 60} minutes")
-        st.write("Telegram intake: near-continuous short polling, only when enabled and authorised.")
+        st.write("GDELT: one theatre query per workflow cycle; six-theatre rotation about 90 minutes, with a four-hour overlap.")
+        st.write(f"RSS / official webpages / X: every workflow cycle (nominally {CFG['app'].get('poll_interval_seconds', 900) // 60} minutes).")
+        st.write(f"ACLED: at most every {CFG['app'].get('acled_interval_seconds', 14400) // 3600} hours when configured.")
+        st.write(f"NASA FIRMS: at most every {CFG['app'].get('firms_interval_seconds', 3600) // 60} minutes when configured.")
+        st.write("Telegram intake: once per scheduled workflow cycle, only when enabled and authorised.")
 
     else:
         st.subheader("Methodology, connectors and limitations")
