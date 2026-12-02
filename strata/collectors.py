@@ -361,7 +361,7 @@ def extract_webpage_entries(html_text: str, base_url: str, page_cfg: dict) -> li
     seen = set()
     entries = []
     for anchor in soup.find_all("a", href=True):
-        title = re.sub(r"\\s+", " ", anchor.get_text(" ", strip=True)).strip()
+        title = re.sub(r"\s+", " ", anchor.get_text(" ", strip=True)).strip()
         if len(title) < 28 or len(title) > 350:
             continue
         href = urljoin(base_url, anchor.get("href", ""))
@@ -376,7 +376,7 @@ def extract_webpage_entries(html_text: str, base_url: str, page_cfg: dict) -> li
         seen.add(canonical)
 
         container = anchor.find_parent(["article", "li"]) or anchor.parent
-        snippet = re.sub(r"\\s+", " ", container.get_text(" ", strip=True)).strip() if container else ""
+        snippet = re.sub(r"\s+", " ", container.get_text(" ", strip=True)).strip() if container else ""
         if snippet.startswith(title):
             snippet = snippet[len(title):].strip(" |—-:·")
         if len(snippet) < 40 or snippet == title:
