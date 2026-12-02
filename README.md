@@ -6,20 +6,22 @@ STRATA Live is a personal OSINT collection and structured-analysis dashboard. It
 
 ## Free architecture
 
-- **GitHub Actions:** scheduled collection cycle every 15 minutes, plus manual workflow dispatch.
+- **GitHub Actions:** scheduled collection cycle nominally every 15 minutes, plus manual workflow dispatch. The schedule is shifted to minutes 7, 22, 37 and 52 UTC to avoid the busiest start-of-hour minute.
 - **Supabase Free:** PostgreSQL database (the application creates its tables automatically at startup).
 - **Streamlit Community Cloud:** browser dashboard.
 - **Telegram Bot API:** optional priority-review notifications and scheduled inbound intake.
-- **GDELT + RSS:** free public discovery sources; optional X, ACLED and NASA FIRMS connectors require their respective access credentials.
+- **GDELT:** one rotating theatre query per cycle with a four-hour overlap; all six theatres are covered over an approximately 90-minute rotation.
+- **RSS + official webpages:** government and military primary releases plus state news agencies and state-funded broadcasters from multiple geopolitical positions.
+- **Optional X, ACLED and NASA FIRMS connectors:** require their respective access credentials.
 
-The scheduled collector is not a continuously running daemon. GitHub Actions starts a short-lived worker every 15 minutes. GitHub may delay scheduled workflows during periods of high load; do not treat the cron interval as a guarantee of real-time alerting. Telegram intake is polled each scheduled run in this free setup, not every five seconds. Streamlit Community Cloud may sleep when unused; collection continues independently through GitHub Actions.
+The scheduled collector is not a continuously running daemon. GitHub Actions starts a short-lived worker every 15 minutes when the schedule is operating. GitHub may delay or drop scheduled workflows during periods of high load; do not treat the cron interval as a guarantee of real-time alerting. If any configured connector fails in a cycle, the worker completes the remaining connectors and then returns a failed workflow status so a green check does not conceal a source error. Telegram intake is polled once per scheduled cycle in this free setup, not every five seconds. Streamlit Community Cloud may sleep when unused; collection continues independently through GitHub Actions.
 
 ## Repository structure
 
 - `app.py` — Streamlit dashboard.
 - `strata/` — database models, collectors, scoring and scheduled worker.
 - `config.yaml` — six theatre queries, feeds, scoring domains and collection intervals.
-- `.github/workflows/collect.yml` — 15-minute scheduled collector.
+- `.github/workflows/collect.yml` — 15-minute scheduled collector (UTC minute 7/22/37/52).
 - `.github/workflows/tests.yml` — compile and unit tests.
 - `requirements.txt` — Python dependencies.
 
@@ -61,7 +63,8 @@ Do not create secrets for services you are not using. Never put credentials in `
 2. Open the repository's **Actions** tab.
 3. If GitHub asks to enable workflows, enable them.
 4. Open **STRATA scheduled collection** and select **Run workflow** to test a manual run.
-5. Inspect the log. The job must connect to Supabase and finish successfully. The scheduled workflow runs every 15 minutes on the default branch.
+5. Inspect the log. The job must connect to Supabase and finish successfully.
+6. For a scheduled-workflow reset, open the workflow's three-dot menu, select **Disable workflow**, then select **Enable workflow**. This asks GitHub to re-register the schedule. Confirm that new runs subsequently appear with the `schedule` event.
 
 The workflow uses GitHub-hosted standard runners. GitHub documents standard runner use as free for public repositories. Scheduled workflows can be delayed and only run from the default branch.
 
@@ -85,8 +88,9 @@ Use the full connection URI from Supabase, including the real password; do not p
 
 ## 5. Collection cadence
 
-- GDELT: every workflow run (nominally 15 minutes), using a rolling one-hour discovery window.
+- GDELT: one theatre per workflow run (nominally 15 minutes), with a four-hour discovery window. The six theatres rotate over roughly 90 minutes.
 - RSS: every workflow run.
+- Official institutional webpages: headline links are collected from the configured KRG, IDF, Iraqi News Agency and China MFA pages on every run.
 - X Recent Search: every workflow run when a valid bearer token is configured.
 - ACLED: at most every four hours, when credentials are configured; actual source update cadence is slower than 15 minutes.
 - NASA FIRMS: at most hourly, when a MAP_KEY is configured.
@@ -95,7 +99,15 @@ Use the full connection URI from Supabase, including the real password; do not p
 
 These are polling intervals, not guarantees that a source publishes new material at that frequency.
 
-## 6. Six theatres
+## 6. Source mix and provenance
+
+The default mix deliberately does not prioritise BBC, CNN, Al Jazeera or the Guardian. It prioritises institutional primary sources and retains state-aligned and state-funded outlets from different geopolitical positions (including US, Russian, Iranian, Chinese, Iraqi, Israeli and Kurdistan Region sources). This includes outlets that analysts may regard as partisan or propagandistic.
+
+STRATA records a provenance class, country/institution, collection tier and a perspective note where configured. These are context fields, not reliability scores or truth labels. No outlet is automatically treated as truthful or false because of its ownership or political alignment. A government release proves that an institution made a statement; it does not by itself prove every factual claim within that statement.
+
+The **Source registry** page lists the configured sources. The **Live intelligence** page allows filtering by source profile. Additional sources can be added to `config.yaml` under `feeds` (RSS/Atom) or `web_pages` (headline links from HTML pages with narrow path prefixes).
+
+## 7. Six theatres
 
 1. Middle East
 2. United States–China
@@ -106,7 +118,7 @@ These are polling intervals, not guarantees that a source publishes new material
 
 Items can carry multiple theatre tags. URL deduplication prevents identical GDELT/RSS/X stories from being stored multiple times because queries overlap. Provider-native identifiers are used for ACLED, FIRMS and Telegram records.
 
-## 7. Verification and scoring discipline
+## 8. Verification and scoring discipline
 
 The worker stores new material as `Unreviewed`. The Review queue allows the analyst to mark items Single-source, Corroborated, Verified or Debunked; record source quality; assign severity and a STRATA domain; list independent corroborating URLs/source families; manually group reports about the same event; and write alternative explanations. Reposts of one original report are not independent corroboration.
 
@@ -114,7 +126,7 @@ Only the STRATA Assessments page changes the ten-domain composite score. Headlin
 
 The first version does not implement automated semantic event clustering, automatic confidence assignment, or automatic event-to-domain severity scoring. Event grouping is manual. That separation is deliberate: collection and prioritisation are automated; verification and strategic judgement remain human tasks.
 
-## 8. Free-tier limitations and data care
+## 9. Free-tier limitations and data care
 
 - Supabase Free projects have a 500 MB database limit and may pause after a period of inactivity. The 15-minute collector should keep the database active when successful, but monitor the Supabase dashboard and database size.
 - Streamlit Community Cloud apps can sleep after inactivity. The collector does not depend on the dashboard being awake.
@@ -122,7 +134,7 @@ The first version does not implement automated semantic event clustering, automa
 - Public repository code is visible to everyone. GitHub Actions secrets and Streamlit app secrets are separate secure settings and must never be committed.
 - This release does not include automatic data-retention deletion. Export data and monitor database capacity before it approaches the Free limit.
 
-## 9. Local checks
+## 10. Local checks
 
 ```bash
 python -m compileall -q app.py strata tests
