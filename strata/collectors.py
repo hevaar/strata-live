@@ -13,6 +13,7 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 
 import requests
+from bs4 import BeautifulSoup
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
@@ -24,9 +25,12 @@ USER_AGENT = "STRATA-Live/0.1 (personal open-source geopolitical monitoring; con
 
 def make_session() -> requests.Session:
     s = requests.Session()
-    retry = Retry(total=3, connect=3, read=3, backoff_factor=1.0,
-                  status_forcelist=(429, 500, 502, 503, 504),
-                  allowed_methods=frozenset(["GET", "POST"]))
+    # Do not hammer GDELT with automatic 429 retries. A rate-limited source is
+    # recorded as unavailable and retried on a later rotation instead.
+    retry = Retry(total=2, connect=2, read=2, backoff_factor=1.5,
+                  status_forcelist=(500, 502, 503, 504),
+                  allowed_methods=frozenset(["GET", "POST"]),
+                  respect_retry_after_header=True)
     s.mount("https://", HTTPAdapter(max_retries=retry))
     s.mount("http://", HTTPAdapter(max_retries=retry))
     s.headers.update({"User-Agent": USER_AGENT})
@@ -131,6 +135,10 @@ def store_item(session, item: dict, priority_terms: list[str]) -> tuple[Article,
                 row.longitude = item["longitude"]
         elif len(new_snippet) > len(row.snippet or ""):
             row.snippet = new_snippet[:5000]
+        if item.get("raw"):
+            merged_raw = dict(row.raw or {})
+            merged_raw.update(item["raw"])
+            row.raw = merged_raw
         return row, False
 
     title = (item.get("title") or "Untitled source item").strip()[:1000]
@@ -173,10 +181,12 @@ def record_health(session, name: str, ok: bool, message: str, count: int = 0) ->
 
 
 def collect_gdelt(session, cfg: dict, priority_terms: list[str]) -> int:
+    """Collect one rotating theatre query per cycle to respect the DOC API's rate limits."""
     total = 0
     if os.getenv("GDELT_ENABLED", "true").lower() not in {"1", "true", "yes", "on"}:
         return 0
-    for theatre in cfg.get("theatres", []):
+    theatres = cfg["gdelt_theatres"] if "gdelt_theatres" in cfg else cfg.get("theatres", [])
+    for theatre in theatres:
         name = f"GDELT · {theatre['name']}"
         try:
             params = {
@@ -184,36 +194,72 @@ def collect_gdelt(session, cfg: dict, priority_terms: list[str]) -> int:
                 "mode": "ArtList",
                 "format": "json",
                 "maxrecords": 50,
-                # Slightly overlapping discovery window prevents gaps between worker runs.
-                "timespan": "1h",
+                # One of six theatres is searched each cycle; 4h overlap protects
+                # against delayed Actions runs and the 90-minute full rotation.
+                "timespan": cfg.get("app", {}).get("gdelt_timespan", "4h"),
                 "sort": "DateDesc",
             }
-            response = HTTP.get("https://api.gdeltproject.org/api/v2/doc/doc", params=params, timeout=35)
+            response = HTTP.get(
+                "https://api.gdeltproject.org/api/v2/doc/doc",
+                params=params,
+                timeout=35,
+                headers={"Accept": "application/json"},
+            )
+            if response.status_code == 429:
+                raise RuntimeError(
+                    "GDELT DOC API rate-limited this runner (HTTP 429). "
+                    "No rapid retry was attempted; this theatre will be retried on its next rotation."
+                )
             response.raise_for_status()
-            payload = response.json()
-            articles = payload.get("articles", []) if isinstance(payload, dict) else []
+            content_type = response.headers.get("Content-Type", "").lower()
+            if "json" not in content_type:
+                body_preview = re.sub(r"\s+", " ", response.text or "")[:180]
+                raise ValueError(
+                    f"GDELT returned non-JSON content (HTTP {response.status_code}, "
+                    f"Content-Type={content_type or 'missing'}): {body_preview}"
+                )
+            try:
+                payload = response.json()
+            except requests.exceptions.JSONDecodeError as exc:
+                raise ValueError("GDELT returned malformed JSON despite a JSON content type.") from exc
+            if not isinstance(payload, dict):
+                raise ValueError("GDELT returned an unexpected JSON structure.")
+            articles = payload.get("articles", [])
             added = 0
-            for a in articles:
-                title = a.get("title") or ""
-                url = a.get("url") or a.get("url_mobile")
+            for article in articles:
+                title = article.get("title") or ""
+                url = article.get("url") or article.get("url_mobile")
                 if not title or not url:
                     continue
                 _, inserted = store_item(session, {
-                    "source_name": a.get("domain") or "GDELT indexed source",
+                    "source_name": article.get("domain") or "GDELT indexed source",
                     "source_type": "GDELT",
                     "title": title,
                     "url": url,
-                    "snippet": a.get("excerpt") or a.get("description") or "",
-                    "published_at": parse_gdelt_date(a.get("seendate")),
+                    "snippet": article.get("excerpt") or article.get("description") or "",
+                    "published_at": parse_gdelt_date(article.get("seendate")),
                     "theatre_tags": [theatre["id"]],
                     "source_quality": "C",
-                    "raw": {"seendate": a.get("seendate"), "domain": a.get("domain"),
-                            "sourcecountry": a.get("sourcecountry"), "language": a.get("language")},
+                    "raw": {
+                        "seendate": article.get("seendate"),
+                        "domain": article.get("domain"),
+                        "sourcecountry": article.get("sourcecountry"),
+                        "language": article.get("language"),
+                        "source_profile": {
+                            "source_class": "aggregated_publisher_index",
+                            "collection_priority": "discovery",
+                            "perspective_note": "Publisher indexed by GDELT; the originating publisher's ownership and editorial position should be assessed separately.",
+                        },
+                    },
                 }, priority_terms)
                 if inserted:
                     added += 1
             total += added
-            record_health(session, name, True, f"Fetched {len(articles)} articles; inserted {added} new records.", added)
+            record_health(
+                session, name, True,
+                f"Fetched {len(articles)} articles; inserted {added} new records. One theatre is queried per collection cycle.",
+                added,
+            )
             session.commit()
         except Exception as exc:
             session.rollback()
@@ -221,7 +267,6 @@ def collect_gdelt(session, cfg: dict, priority_terms: list[str]) -> int:
             record_health(session, name, False, f"{type(exc).__name__}: {exc}", 0)
             session.commit()
     return total
-
 
 def _xml_local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1].lower()
@@ -284,7 +329,16 @@ def collect_rss(session, cfg: dict, priority_terms: list[str]) -> int:
                     "published_at": published,
                     "theatre_tags": theatres,
                     "source_quality": feed_cfg.get("source_quality", "C"),
-                    "raw": {"feed_url": feed_cfg["url"], "id": e.get("id")},
+                    "raw": {
+                        "feed_url": feed_cfg["url"],
+                        "id": e.get("id"),
+                        "source_profile": {
+                            "source_class": feed_cfg.get("source_class", "publisher"),
+                            "origin_country": feed_cfg.get("origin_country", "Unspecified"),
+                            "perspective_note": feed_cfg.get("perspective_note", "Publisher perspective not yet profiled."),
+                            "collection_priority": feed_cfg.get("collection_priority", "discovery"),
+                        },
+                    },
                 }, priority_terms)
                 if inserted:
                     added += 1
@@ -294,6 +348,91 @@ def collect_rss(session, cfg: dict, priority_terms: list[str]) -> int:
         except Exception as exc:
             session.rollback()
             LOG.exception("RSS collection failed for %s", name)
+            record_health(session, name, False, f"{type(exc).__name__}: {exc}", 0)
+            session.commit()
+    return total
+
+
+def extract_webpage_entries(html_text: str, base_url: str, page_cfg: dict) -> list[dict]:
+    """Extract headline links from a public institutional page using narrow path rules."""
+    soup = BeautifulSoup(html_text, "html.parser")
+    base = urlsplit(base_url)
+    allowed_prefixes = page_cfg.get("path_prefixes", [])
+    seen = set()
+    entries = []
+    for anchor in soup.find_all("a", href=True):
+        title = re.sub(r"\\s+", " ", anchor.get_text(" ", strip=True)).strip()
+        if len(title) < 28 or len(title) > 350:
+            continue
+        href = urljoin(base_url, anchor.get("href", ""))
+        parsed = urlsplit(href)
+        if parsed.scheme not in {"http", "https"} or parsed.netloc.lower() != base.netloc.lower():
+            continue
+        if not any(parsed.path.startswith(prefix) for prefix in allowed_prefixes):
+            continue
+        canonical = canonical_url(href)
+        if not canonical or canonical == canonical_url(base_url) or canonical in seen:
+            continue
+        seen.add(canonical)
+
+        container = anchor.find_parent(["article", "li"]) or anchor.parent
+        snippet = re.sub(r"\\s+", " ", container.get_text(" ", strip=True)).strip() if container else ""
+        if snippet.startswith(title):
+            snippet = snippet[len(title):].strip(" |—-:·")
+        if len(snippet) < 40 or snippet == title:
+            snippet = ""
+
+        published = None
+        time_node = container.find("time") if container else None
+        if time_node:
+            published = safe_datetime(time_node.get("datetime") or time_node.get_text(" ", strip=True))
+        entries.append({"title": title, "link": canonical, "summary": snippet[:2000], "published": published})
+    return entries
+
+
+def collect_web_pages(session, cfg: dict, priority_terms: list[str]) -> int:
+    """Collect headline links from configured official/institutional HTML bulletins."""
+    total = 0
+    for page_cfg in cfg.get("web_pages", []):
+        name = f"WEB · {page_cfg.get('name', page_cfg['url'])}"
+        try:
+            response = HTTP.get(
+                page_cfg["url"], timeout=35,
+                headers={"Accept": "text/html,application/xhtml+xml"},
+            )
+            response.raise_for_status()
+            entries = extract_webpage_entries(response.text, page_cfg["url"], page_cfg)
+            added = 0
+            for entry in entries[:100]:
+                profile = {
+                    "source_class": page_cfg.get("source_class", "official_web_page"),
+                    "origin_country": page_cfg.get("origin_country", "Unspecified"),
+                    "perspective_note": page_cfg.get("perspective_note", "Official source; represents the issuing institution's position."),
+                    "collection_priority": page_cfg.get("collection_priority", "primary"),
+                }
+                _, inserted = store_item(session, {
+                    "source_name": page_cfg.get("name", "Official institutional page"),
+                    "source_type": "Official webpage",
+                    "title": entry["title"],
+                    "url": entry["link"],
+                    "snippet": entry.get("summary") or "",
+                    "published_at": entry.get("published"),
+                    "theatre_tags": page_cfg.get("theatres", ["global"]),
+                    "source_quality": page_cfg.get("source_quality", "B"),
+                    "raw": {"source_page_url": page_cfg["url"], "source_profile": profile},
+                }, priority_terms)
+                if inserted:
+                    added += 1
+            total += added
+            record_health(
+                session, name, True,
+                f"Found {len(entries)} matching headline links; inserted {added} new records.",
+                added,
+            )
+            session.commit()
+        except Exception as exc:
+            session.rollback()
+            LOG.exception("Institutional webpage collection failed for %s", name)
             record_health(session, name, False, f"{type(exc).__name__}: {exc}", 0)
             session.commit()
     return total
